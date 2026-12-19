@@ -1,20 +1,25 @@
 /* Waraq — the interface.
  *
  * The preview is not a rough approximation: every slide is laid out with the
- * same numbers the PPTX exporter uses (13.333 x 7.5 in, 1 in margins), so what
- * you see in the browser is what lands in the file. 1 inch = 7.5% of the
- * slide's width, which is what cqw gives us.
+ * same numbers the PPTX exporter uses (13.333 x 7.5 in), so what you see in
+ * the browser is what lands in the file. 1 inch = 7.5% of the slide's width,
+ * which is what cqw gives us.
+ *
+ * Direction is handled in one place: place() mirrors a left-based x for RTL
+ * decks, so every coordinate below is a left-to-right coordinate.
  */
 
 (function () {
   'use strict';
 
   // ── geometry, straight from export_pptx.py ──────────────────────────────
-  const W = 13.333, H = 7.5, M = 0.9, CW = W - 2 * M;
-  const SPINE = 0.12;
-  const KICK_Y = 0.5, HEAD_RULE_Y = 0.92, TITLE_Y = 1.06;
-  const ZONE_TOP = 2.24, ZONE_BOT = 6.34;
-  const FOOT_RULE_Y = 6.66, FOOT_Y = 6.78;
+  const W = 13.333, H = 7.5, M = 0.72;
+  const PANEL = 3.9, GUT = 0.55;
+  const CW = W - 2 * M - PANEL - GUT;
+  const PILL_H = 0.36, HEAD_Y = 0.54, TITLE_Y = 1.10;
+  const ZONE_TOP = 2.34, ZONE_BOT = 6.28;
+  const FOOT_RULE_Y = 6.72, FOOT_Y = 6.84;
+  const PANEL_TITLE = 5.2;
 
   const cq = (v) => +(v * 7.5).toFixed(3) + 'cqw';      // inches -> width %
   const pc = (v) => +((v / H) * 100).toFixed(3) + '%';  // inches -> height %
@@ -43,11 +48,6 @@
       .replace(/[\u0660-\u0669]/g, (d) => String(d.charCodeAt(0) - 0x0660));
     return /^\d+$/.test(s) ? s.padStart(2, '0') : s;
   };
-  const rgba = (h, a) => {
-    const c = hex(h).replace('#', '');
-    const n = parseInt(c.length === 3 ? c.split('').map((x) => x + x).join('') : c, 16);
-    return 'rgba(' + ((n >> 16) & 255) + ',' + ((n >> 8) & 255) + ',' + (n & 255) + ',' + a + ')';
-  };
   const t = (key, vars) => translate(state.shell, key, vars);
 
   // ── palette ─────────────────────────────────────────────────────────────
@@ -55,8 +55,10 @@
     const th = state.themes[theme] || state.themes.paper || {};
     const get = (k) => (inverted && th['invert_' + k]) ? th['invert_' + k] : th[k];
     return {
-      bg: get('bg'), surface: get('surface'), text: get('text'), muted: get('muted'),
-      accent: get('accent'), hairline: get('hairline'), ghost: get('ghost'),
+      bg: get('bg'), surface: get('surface'), card: get('card'), text: get('text'),
+      muted: get('muted'), accent: get('accent'), hairline: get('hairline'),
+      ghost: get('ghost'), navy: get('navy'), panel: get('panel'),
+      tint: get('tint'), onPanel: get('on_panel'),
     };
   }
 
@@ -74,13 +76,32 @@
     place(n, x, y, w, h, o.rtl);
     n.style.background = color;
     if (o.alpha != null) n.style.opacity = String(o.alpha / 100);
-    if (o.rounded) {
-      const r = 0.045 * Math.min(w, h);
-      n.style.borderRadius = cq(r);
-      n.style.position = 'absolute';
-    }
+    if (o.rounded) n.style.borderRadius = cq(o.radius == null ? 0.12 : o.radius);
+    if (o.line) { n.style.border = '1px solid ' + o.line; }
     slide.appendChild(n);
     return n;
+  }
+
+  function disc(slide, x, y, d, color, o) {
+    o = o || {};
+    const n = el('div', 'rule');
+    place(n, x, y, d, d, o.rtl);
+    n.style.background = color;
+    n.style.borderRadius = '50%';
+    if (o.alpha != null) n.style.opacity = String(o.alpha / 100);
+    slide.appendChild(n);
+    return n;
+  }
+
+  function picture(slide, src, x, y, w, h, o) {
+    o = o || {};
+    const img = el('img', 'art');
+    place(img, x, y, w, h, o.rtl);
+    img.src = src;
+    img.alt = '';
+    img.style.objectFit = 'contain';
+    slide.appendChild(img);
+    return img;
   }
 
   function runEl(run, opts) {
@@ -106,22 +127,7 @@
     if (spec.align === 'right') p.style.textAlign = 'right';
     if (spec.align === 'left') p.style.textAlign = 'left';
     if (spec.align === 'center') p.style.textAlign = 'center';
-    p.style.display = 'flex';
-    if (spec.marker) {
-      const mk = el('span');
-      mk.style.flex = '0 0 ' + cq(spec.marl || 0.4);
-      mk.style.fontSize = ft(spec.marker.size);
-      if (spec.marker.serif) mk.classList.add('serif');
-      mk.style.fontWeight = '700';
-      mk.style.color = hex(spec.marker.color);
-      mk.textContent = spec.marker.text;
-      p.appendChild(mk);
-    }
-    const tx = el('span');
-    tx.style.flex = '1 1 auto';
-    tx.style.minWidth = '0';
-    spec.runs.forEach((r) => tx.appendChild(runEl(r, opts)));
-    p.appendChild(tx);
+    spec.runs.forEach((r) => p.appendChild(runEl(r, opts)));
     return p;
   }
 
@@ -129,6 +135,7 @@
     o = o || {};
     const n = el('div', 's');
     place(n, x, y, w, h, o.rtl);
+    if (o.nowrap) n.style.whiteSpace = 'nowrap';
     n.style.display = 'flex';
     n.style.flexDirection = 'column';
     n.style.justifyContent = o.middle ? 'center' : 'flex-start';
@@ -137,260 +144,283 @@
     return n;
   }
 
+  // the same rough width estimate the exporter uses for pills
+  function textW(text, size, spacing) {
+    text = String(text || '');
+    const wide = /[\u0600-\u06ff]/.test(text) || /[àâçéèêëîïôûùüÿœæ]/.test(text);
+    const per = (wide ? 0.0080 : 0.0072) * size + ((spacing || 0) / 100) * 0.011;
+    return Math.max(0.34, text.length * per);
+  }
+
   // ── furniture ───────────────────────────────────────────────────────────
-  // Every coordinate below is a left-to-right coordinate. place() mirrors it
-  // for RTL, so a caller must never mirror by hand.
-  function spine(slide, c, rtl) {
-    rect(slide, 0, 0, SPINE, H, hex(c.accent), { rtl });
+  function pill(slide, x, y, label, c, rtl, o) {
+    o = o || {};
+    const size = o.size || 9;
+    const spacing = o.spacing == null ? 130 : o.spacing;
+    const icon = o.icon;
+    const tw = textW(label, size, spacing);
+    const lead = icon ? 0.5 : 0.26;
+    const w = tw + lead + 0.26;
+    rect(slide, x, y, w, PILL_H, hex(o.fill || c.navy), { rtl, rounded: true, radius: PILL_H / 2 });
+    if (icon) {
+      picture(slide, '/art/icon-' + icon + '.png', x + 0.21,
+        y + (PILL_H - 0.19) / 2, 0.19, 0.19, { rtl });
+    }
+    textBox(slide, x + lead, y, w - lead - 0.14, PILL_H,
+      [{ runs: [{ text: label, size: size, bold: true, color: o.fg || c.onPanel, caps: true, spacing: spacing }],
+         align: rtl ? 'right' : 'left' }], { rtl, middle: true, nowrap: true });
+    return w;
+  }
+
+  function chip(slide, page, c, rtl) {
+    if (!page) return;
+    const w = 1.02;
+    const x = M + CW - w;
+    rect(slide, x, HEAD_Y, w, PILL_H, hex(c.tint), { rtl, rounded: true, radius: PILL_H / 2 });
+    textBox(slide, x, HEAD_Y, w, PILL_H,
+      [{ runs: [{ text: String(page), size: 8.5, bold: true, color: c.navy, spacing: 60, ltr: true }],
+         align: 'center' }], { rtl, middle: true });
   }
 
   function footer(slide, page, c, rtl, ruleW) {
     rect(slide, M, FOOT_RULE_Y, ruleW || CW, 0.006, hex(c.hairline), { rtl });
-    textBox(slide, M, FOOT_Y, CW * 0.62, 0.24,
-      [{ runs: [{ text: state.brand.owner + ' · ' + state.brand.copyright, size: 8.5, color: c.muted, ltr: true }],
-         align: rtl ? 'right' : 'left' }],
-      { rtl });
-    if (page) {
-      textBox(slide, W - M - 1.6, FOOT_Y, 1.6, 0.24,
-        [{ runs: [{ text: page, size: 8.5, color: c.muted, ltr: true }],
-           align: rtl ? 'left' : 'right' }],
-        { rtl });
-    }
+    textBox(slide, M, FOOT_Y, CW * 0.72, 0.22,
+      [{ runs: [{ text: state.brand.owner + ' · ' + state.brand.copyright, size: 8, color: c.muted, ltr: true }],
+         align: rtl ? 'right' : 'left' }], { rtl });
   }
 
-  function pageCounter(slide, page, c, rtl) {
-    if (!page) return;
-    textBox(slide, W - M - 1.6, KICK_Y + 0.02, 1.6, 0.24,
-      [{ runs: [{ text: page, size: 9, color: c.muted, ltr: true }],
-         align: rtl ? 'left' : 'right' }], { rtl });
-  }
-
-  // kicker row, hairline, title: the top of every content slide
   function head(slide, kicker, title, c, rtl, o) {
     o = o || {};
     const tw = o.width || CW;
-    if (kicker) {
-      const parts = String(kicker).split('·');
-      const num = (parts[0] || '').trim();
-      const label = parts.slice(1).join('·').trim();
-      if (num && label) {
-        // the numeral gets its own box: inside an RTL paragraph the bidi
-        // algorithm would drag it to the other end of the line
-        textBox(slide, M, KICK_Y, 0.42, 0.26,
-          [{ runs: [{ text: displayNumeral(num), size: 9.5, bold: true, color: c.accent, spacing: 160, ltr: true }],
-             align: rtl ? 'right' : 'left' }], { rtl });
-        textBox(slide, M + 0.5, KICK_Y, tw - 0.5, 0.26,
-          [{ runs: [{ text: label, size: 9.5, color: c.accent, bold: true, caps: true, spacing: 160 }] }], { rtl });
-      } else {
-        textBox(slide, M, KICK_Y, tw, 0.26,
-          [{ runs: [{ text: kicker, size: 9.5, color: c.accent, bold: true, caps: true, spacing: 160 }] }], { rtl });
-      }
-    }
-    pageCounter(slide, o.page, c, rtl);
-    if (o.rule !== false) rect(slide, M, HEAD_RULE_Y, CW, 0.007, hex(c.hairline), { rtl });
+    if (kicker) pill(slide, M, HEAD_Y, String(kicker), c, rtl, { icon: o.icon });
+    chip(slide, o.page, c, rtl);
+    const n = (title || '').length;
+    const size = n <= 52 ? (o.titleSize || 30) : Math.max(21, (o.titleSize || 30) - 3);
     textBox(slide, M, TITLE_Y, tw, 1.1,
-      [{ runs: [{ text: title || '', size: o.titleSize || 33, serif: true, bold: true, color: c.text }], line: 1.02 }], { rtl });
+      [{ runs: [{ text: title || '', size: size, serif: true, bold: true, color: c.text }], line: 1.04 }], { rtl });
   }
 
   function card(slide, x, y, w, h, c, rtl) {
-    rect(slide, x, y, w, h, hex(c.surface), { rtl });
-    rect(slide, x, y, w, 0.055, hex(c.accent), { rtl });
+    rect(slide, x, y, w, h, hex(c.card), { rtl, rounded: true, radius: 0.14, line: hex(c.hairline) });
   }
 
-  // a card with its numeral in a rail and the words set against it
-  function cardRow(slide, x, y, w, h, num, text, c, rtl, size) {
-    const rail = 0.95;
-    card(slide, x, y, w, h, c, rtl);
-    textBox(slide, x, y, rail, h,
-      [{ runs: [{ text: num, size: 21, serif: true, bold: true, color: c.accent, ltr: true }],
+  function numDisc(slide, x, y, d, text, c, rtl, size) {
+    disc(slide, x, y, d, hex(c.accent), { rtl });
+    textBox(slide, x, y, d, d,
+      [{ runs: [{ text: text, size: size || 12.5, serif: true, bold: true, color: c.onPanel, ltr: true }],
          align: 'center' }], { rtl, middle: true });
-    rect(slide, x + rail, y + 0.26, 0.006, h - 0.52, hex(c.hairline), { rtl });
-    textBox(slide, x + rail + 0.34, y, w - rail - 0.66, h,
-      [{ runs: [{ text: text, size: size || 16, color: c.text }], line: 1.16 }], { rtl, middle: true });
+  }
+
+  function iconDisc(slide, x, y, d, icon, c, rtl) {
+    disc(slide, x, y, d, hex(c.navy), { rtl });
+    picture(slide, '/art/icon-' + icon + '.png', x + d * 0.27, y + d * 0.27,
+      d * 0.46, d * 0.46, { rtl });
+  }
+
+  // the navy panel down the trailing edge, with its illustration
+  function panel(slide, d, c, rtl, o) {
+    o = o || {};
+    const p = o.width || PANEL;
+    const px = W - p;
+    rect(slide, px, 0, p, H, hex(c.panel), { rtl });
+    const dd = 3.6;
+    disc(slide, px + p - dd * 0.62, H - dd * 0.55, dd, hex(c.accent), { rtl, alpha: 13 });
+    const slug = d.art || 'ideas';
+    picture(slide, '/art/' + slug + '.png',
+      px + (o.inset || 0.62), o.artTop || 1.62, p - 2 * (o.inset || 0.62), o.artH || 3.55, { rtl });
+    if (o.showBrand !== false) {
+      textBox(slide, px + (o.inset || 0.62), 0.46, 2.2, 0.3,
+        [{ runs: [{ text: state.brand.name, size: 13, serif: true, bold: true, color: c.onPanel, ltr: true }],
+           align: rtl ? 'right' : 'left' }], { rtl });
+      rect(slide, px + (o.inset || 0.62), 0.84, 0.34, 0.045, hex(c.accent), { rtl });
+    }
+    return px;
   }
 
   // ── layouts ─────────────────────────────────────────────────────────────
   const LAYOUTS = {
     title(slide, d, c, rtl) {
-      const panel = 3.9;
-      // the colour panel sits on the trailing edge, the words on the reading edge
-      rect(slide, W - panel, 0, panel, H, hex(c.accent), { rtl });
-      textBox(slide, W - panel + 0.75, 0.72, 1.9, 0.5,
-        [{ runs: [{ text: state.brand.name, size: 24, serif: true, bold: true, color: c.bg }] }], { rtl });
-      textBox(slide, W - panel + 0.75, H - 0.98, 1.9, 0.3,
-        [{ runs: [{ text: state.brand.owner, size: 10.5, bold: true, caps: true, spacing: 140, color: c.bg, ltr: true }] }], { rtl });
-      textBox(slide, W - panel + 0.75, H - 0.62, 1.9, 0.3,
-        [{ runs: [{ text: state.brand.copyright, size: 9, color: c.bg, alpha: 80, ltr: true }] }], { rtl });
+      const p = PANEL_TITLE;
+      panel(slide, d, c, rtl, { width: p, inset: 0.72, artTop: 1.42, artH: 4.0 });
+      textBox(slide, W - p + 0.72, H - 0.92, 2.4, 0.26,
+        [{ runs: [{ text: state.brand.owner, size: 9.5, bold: true, caps: true, spacing: 150, color: c.onPanel, ltr: true }],
+           align: rtl ? 'right' : 'left' }], { rtl });
+      textBox(slide, W - p + 0.72, H - 0.62, 2.4, 0.26,
+        [{ runs: [{ text: state.brand.copyright, size: 8.5, color: c.onPanel, alpha: 72, ltr: true }],
+           align: rtl ? 'right' : 'left' }], { rtl });
 
-      const tw = CW - panel - 0.7;
-      rect(slide, M, 0.78, 0.09, 0.09, hex(c.accent), { rtl });
-      textBox(slide, M + 0.22, 0.7, tw, 0.3,
-        [{ runs: [{ text: d.kicker || state.brand.name, size: 10, color: c.accent, bold: true, caps: true, spacing: 200 }] }], { rtl });
+      const tw = W - p - M - 0.62;
+      pill(slide, M, 1.16, d.kicker || state.brand.name, c, rtl,
+        { icon: d.icon, size: 9.5, spacing: 180 });
       const n = (d.title || '').length;
-      const size = n <= 30 ? 50 : (n <= 48 ? 42 : 36);
-      textBox(slide, M, 1.28, tw, 4.1, [
-        { runs: [{ text: d.title, size: size, serif: true, bold: true, color: c.text }], line: 1.0 },
-        { runs: [{ text: d.subtitle, size: 17, color: c.muted }], spaceBefore: 22 },
+      const size = n <= 32 ? 46 : (n <= 52 ? 38 : 32);
+      textBox(slide, M, 1.86, tw, 2.9, [
+        { runs: [{ text: d.title, size: size, serif: true, bold: true, color: c.text }], line: 1.02 },
+        { runs: [{ text: d.subtitle, size: 16.5, color: c.muted }], spaceBefore: 18, line: 1.2 },
       ], { rtl });
       const dl = (state.deck && state.deck.lang) || 'en';
       const tagline = (state.brand.tagline && state.brand.tagline[dl]) || '';
-      textBox(slide, M, 5.98, tw, 0.3,
+      rect(slide, M, 5.72, 0.5, 0.045, hex(c.accent), { rtl });
+      textBox(slide, M, 5.92, tw, 0.3,
         [{ runs: [{ text: tagline, size: 11, color: c.muted }] }], { rtl });
-      textBox(slide, M, 5.98, tw, 0.3,
-        [{ runs: [{ text: (state.deck && state.deck.lang_name) || '', size: 9, color: c.muted, caps: true, spacing: 140 }],
+      textBox(slide, M, 5.92, tw, 0.3,
+        [{ runs: [{ text: (state.deck && state.deck.lang_name) || '', size: 8.5, color: c.muted, caps: true, spacing: 150 }],
            align: rtl ? 'left' : 'right' }], { rtl });
-      footer(slide, null, c, rtl, CW - panel - 0.7);
+      footer(slide, null, c, rtl, tw);
     },
 
     section(slide, d, c, rtl) {
-      spine(slide, c, rtl);
-      textBox(slide, M - 0.06, 0.72, 6.0, 2.9,
-        [{ runs: [{ text: displayNumeral(d.number || '01'), size: 170, serif: true, bold: true, color: c.accent, alpha: 16 }], line: 0.9 }], { rtl });
-      pageCounter(slide, d.page, c, rtl);
-      rect(slide, M, HEAD_RULE_Y, CW, 0.007, hex(c.hairline), { rtl });
-      rect(slide, M, 3.62, 1.3, 0.05, hex(c.accent), { rtl });
-      textBox(slide, M, 3.88, CW, 1.2,
-        [{ runs: [{ text: d.title, size: 40, serif: true, bold: true, color: c.text }], line: 1.02 }], { rtl });
+      panel(slide, d, c, rtl, { artTop: 1.9, artH: 3.2, inset: 0.55 });
+      pill(slide, M, HEAD_Y, (d.kicker || '').trim() || state.brand.name, c, rtl,
+        { icon: 'layers', fill: c.accent, fg: c.onPanel });
+      chip(slide, d.page, c, rtl);
+      // the part number as a pale graphic behind the words
+      textBox(slide, M - 0.04, 1.16, 3.4, 2.4,
+        [{ runs: [{ text: displayNumeral(d.number || '01'), size: 132, serif: true, bold: true, color: c.accent, alpha: 18 }], line: 0.9 }], { rtl });
+      rect(slide, M, 3.62, 0.9, 0.05, hex(c.accent), { rtl });
+      textBox(slide, M, 3.86, CW, 1.4,
+        [{ runs: [{ text: d.title, size: 36, serif: true, bold: true, color: c.text }], line: 1.04 }], { rtl });
       if (d.subtitle) {
-        textBox(slide, M, 5.18, CW, 0.6,
-          [{ runs: [{ text: d.subtitle, size: 17, color: c.muted }] }], { rtl });
+        textBox(slide, M, 5.2, CW * 0.92, 0.7,
+          [{ runs: [{ text: d.subtitle, size: 15, color: c.muted }], line: 1.2 }], { rtl });
       }
-      // where this part sits in the deck
-      rect(slide, M, 6.06, CW, 0.006, hex(c.hairline), { rtl });
+      rect(slide, M, 6.24, CW, 0.006, hex(c.hairline), { rtl });
       const frac = progress(d.page);
-      if (frac) rect(slide, M, 6.04, Math.max(0.4, CW * frac), 0.05, hex(c.accent), { rtl });
+      if (frac) rect(slide, M, 6.22, Math.max(0.4, CW * frac), 0.05, hex(c.accent), { rtl });
       footer(slide, d.page, c, rtl);
     },
 
     bullets(slide, d, c, rtl) {
-      spine(slide, c, rtl);
-      head(slide, d.kicker, d.title, c, rtl, { page: d.page });
+      panel(slide, d, c, rtl);
+      head(slide, d.kicker, d.title, c, rtl, { page: d.page, icon: d.icon });
       const bullets = d.bullets || [];
       const n = bullets.length;
       const cols = n <= 3 ? 1 : 2;
       const rows = Math.ceil(n / Math.max(cols, 1));
-      const gap = 0.18;
+      const gap = 0.2;
       const zone = ZONE_BOT - ZONE_TOP;
-      const rh = Math.min(1.7, (zone - gap * (rows - 1)) / Math.max(rows, 1));
+      const rh = Math.min(1.18, (zone - gap * (rows - 1)) / Math.max(rows, 1));
       const total = rh * rows + gap * (rows - 1);
       const top = ZONE_TOP + Math.max(0, (zone - total) / 2);
       const cw = (CW - gap * (cols - 1)) / cols;
-      const size = rows <= 2 ? 16 : 14.5;
+      let size = cols === 1 ? 15 : 12.5;
+      if (rows >= 4) size = 12;
       bullets.forEach((b, i) => {
         const col = i % cols, row = Math.floor(i / cols);
         const wide = cols === 2 && i === n - 1 && n % 2 === 1;
         const w = wide ? cw * 2 + gap : cw;
         const x = wide ? M : M + col * (cw + gap);
         const y = top + row * (rh + gap);
-        cardRow(slide, x, y, w, rh, String(i + 1).padStart(2, '0'), b, c, rtl, size);
+        card(slide, x, y, w, rh, c, rtl);
+        const dd = 0.46;
+        numDisc(slide, x + 0.26, y + (rh - dd) / 2, dd, String(i + 1).padStart(2, '0'), c, rtl);
+        const tx = x + 0.26 + dd + 0.22;
+        textBox(slide, tx, y, w - (tx - x) - 0.28, rh,
+          [{ runs: [{ text: b, size: size, color: c.text }], line: 1.18 }], { rtl, middle: true });
       });
       footer(slide, d.page, c, rtl);
     },
 
     'two-column'(slide, d, c, rtl) {
-      spine(slide, c, rtl);
-      head(slide, d.kicker, d.title, c, rtl, { page: d.page });
-      const gap = 0.5, cw = (CW - gap) / 2;
-      const top = ZONE_TOP, height = ZONE_BOT - ZONE_TOP, headH = 0.94;
-      const cols = d.columns || [];
-      // a hairline down the gutter: the grid stays visible between the panels
-      rect(slide, M + cw + gap / 2, top, 0.006, height, hex(c.hairline), { rtl });
-      cols.forEach((column, i) => {
+      panel(slide, d, c, rtl);
+      head(slide, d.kicker, d.title, c, rtl, { page: d.page, icon: d.icon });
+      const gap = 0.24, cw = (CW - gap) / 2;
+      const top = ZONE_TOP, height = ZONE_BOT - ZONE_TOP, headH = 0.92;
+      (d.columns || []).forEach((column, i) => {
         const x = M + i * (cw + gap);
         card(slide, x, top, cw, height, c, rtl);
-        textBox(slide, x + 0.42, top + 0.36, cw - 0.84, 0.3,
-          [{ runs: [{ text: column.header, size: 10.5, color: c.accent, bold: true, caps: true, spacing: 140 }] }], { rtl });
-        rect(slide, x + 0.42, top + 0.74, cw - 0.84, 0.006, hex(c.hairline), { rtl });
-        // every point owns a ruled row, so the panel fills instead of
-        // holding a short list in its top third
+        iconDisc(slide, x + 0.3, top + 0.32, 0.42, i === 0 ? (d.icon || 'lightbulb') : 'sparkles', c, rtl);
+        textBox(slide, x + 0.86, top + 0.34, cw - 1.1, 0.4,
+          [{ runs: [{ text: column.header, size: 10, color: c.navy, bold: true, caps: true, spacing: 120 }] }],
+          { rtl, middle: true });
+        rect(slide, x + 0.3, top + 0.88, cw - 0.6, 0.006, hex(c.hairline), { rtl });
         const rows = column.bullets || [];
-        const rh = (height - headH - 0.2) / Math.max(rows.length, 1);
+        const rh = (height - headH - 0.18) / Math.max(rows.length, 1);
         rows.forEach((b, j) => {
           const y = top + headH + j * rh;
-          textBox(slide, x + 0.42, y, cw - 0.84, rh,
-            [{ runs: [{ text: b, size: 14.5, color: c.text }], line: 1.18 }], { rtl, middle: true });
-          if (j < rows.length - 1) rect(slide, x + 0.42, y + rh - 0.006, cw - 0.84, 0.005, hex(c.hairline), { rtl });
+          textBox(slide, x + 0.3, y, cw - 0.6, rh,
+            [{ runs: [{ text: b, size: 12.5, color: c.text }], line: 1.18 }], { rtl, middle: true });
+          if (j < rows.length - 1) rect(slide, x + 0.3, y + rh - 0.006, cw - 0.6, 0.005, hex(c.hairline), { rtl });
         });
       });
       footer(slide, d.page, c, rtl);
     },
 
     quote(slide, d, c, rtl) {
-      spine(slide, c, rtl);
-      head(slide, null, '', c, rtl, { page: d.page, rule: false });
-      // an oversized quotation mark, then the words
-      textBox(slide, M, 1.34, 2.2, 1.6,
-        [{ runs: [{ text: '\u201d', size: 150, serif: true, bold: true, color: c.accent, alpha: 26 }], line: 0.9 }], { rtl });
-      const size = (d.text || '').length < 120 ? 34 : 28;
-      textBox(slide, M, 2.35, CW - 0.6, 2.9,
-        [{ runs: [{ text: d.text, size: size, serif: true, color: c.text }], line: 1.14 }], { rtl, middle: true });
-      rect(slide, M, 5.42, 0.5, 0.05, hex(c.accent), { rtl });
-      textBox(slide, M, 5.62, CW - 0.6, 0.3,
-        [{ runs: [{ text: d.label, size: 10.5, color: c.accent, bold: true, caps: true, spacing: 180 }] }], { rtl });
+      panel(slide, d, c, rtl);
+      chip(slide, d.page, c, rtl);
+      textBox(slide, M, 1.24, 2.0, 1.5,
+        [{ runs: [{ text: '\u201d', size: 130, serif: true, bold: true, color: c.accent, alpha: 26 }], line: 0.9 }], { rtl });
+      const size = (d.text || '').length < 130 ? 28 : 24;
+      textBox(slide, M, 2.28, CW, 3.0,
+        [{ runs: [{ text: d.text, size: size, serif: true, color: c.text }], line: 1.16 }], { rtl, middle: true });
+      rect(slide, M, 5.5, 0.5, 0.045, hex(c.accent), { rtl });
+      textBox(slide, M, 5.7, CW, 0.3,
+        [{ runs: [{ text: d.label, size: 10, color: c.accent, bold: true, caps: true, spacing: 170 }] }], { rtl });
       footer(slide, d.page, c, rtl);
     },
 
     stat(slide, d, c, rtl) {
-      spine(slide, c, rtl);
-      head(slide, d.kicker, d.title || '', c, rtl, { page: d.page });
-      textBox(slide, M, 1.42, 8.4, 3.0,
-        [{ runs: [{ text: d.value, size: 140, serif: true, bold: true, color: c.accent }], line: 0.95 }], { rtl });
-      rect(slide, M, 4.62, CW, 0.008, hex(c.hairline), { rtl });
-      rect(slide, M, 4.9, 0.06, 1.2, hex(c.accent), { rtl });
-      textBox(slide, M + 0.28, 4.86, CW - 0.28, 0.6,
-        [{ runs: [{ text: d.label, size: 22, color: c.text }] }], { rtl });
+      panel(slide, d, c, rtl);
+      head(slide, d.kicker, d.title || '', c, rtl, { page: d.page, icon: d.icon });
+      const n = String(d.value || '').length;
+      const size = n <= 6 ? 104 : (n <= 9 ? 78 : 62);
+      textBox(slide, M, 1.5, CW, 2.2,
+        [{ runs: [{ text: d.value, size: size, serif: true, bold: true, color: c.accent }], line: 0.95 }], { rtl });
+      rect(slide, M, 3.94, CW, 0.008, hex(c.hairline), { rtl });
+      rect(slide, M, 4.24, 0.06, 1.0, hex(c.accent), { rtl });
+      textBox(slide, M + 0.3, 4.2, CW - 0.3, 0.6,
+        [{ runs: [{ text: d.label, size: 20, color: c.text }], line: 1.1 }], { rtl });
       if (d.note) {
-        textBox(slide, M + 0.28, 5.5, CW * 0.8, 0.8,
-          [{ runs: [{ text: d.note, size: 14.5, color: c.muted }], line: 1.2 }], { rtl });
+        textBox(slide, M + 0.3, 4.9, CW * 0.82, 0.9,
+          [{ runs: [{ text: d.note, size: 13, color: c.muted }], line: 1.22 }], { rtl });
       }
       footer(slide, d.page, c, rtl);
     },
 
     agenda(slide, d, c, rtl) {
-      spine(slide, c, rtl);
-      head(slide, null, d.title, c, rtl, { page: d.page });
+      panel(slide, d, c, rtl);
+      head(slide, null, d.title, c, rtl, { page: d.page, icon: d.icon });
       const items = d.items || [];
       const cols = items.length > 5 ? 2 : 1;
       const per = Math.ceil(items.length / Math.max(cols, 1));
-      const gap = 0.6, colw = cols === 2 ? (CW - gap) / 2 : CW;
-      if (cols === 2) rect(slide, M + colw + gap / 2, ZONE_TOP, 0.006, ZONE_BOT - ZONE_TOP, hex(c.hairline), { rtl });
+      const gap = 0.4, colw = cols === 2 ? (CW - gap) / 2 : CW;
       const rowh = (ZONE_BOT - ZONE_TOP) / Math.max(per, 1);
       items.forEach((item, i) => {
         const col = Math.floor(i / per), row = i % per;
         const x = M + col * (colw + gap);
         const y = ZONE_TOP + row * rowh;
-        textBox(slide, x, y, 0.5, rowh,
-          [{ runs: [{ text: String(i + 1).padStart(2, '0'), size: 12, serif: true, bold: true, color: c.accent, ltr: true }],
-             align: rtl ? 'right' : 'left' }], { rtl, middle: true });
-        textBox(slide, x + 0.52, y, colw - 0.52, rowh,
-          [{ runs: [{ text: item, size: 16.5, color: c.text }], line: 1.16 }], { rtl, middle: true });
-        if (row < per - 1) rect(slide, x, y + rowh - 0.006, colw, 0.005, hex(c.hairline), { rtl });
+        numDisc(slide, x, y + (rowh - 0.4) / 2, 0.4, String(i + 1).padStart(2, '0'), c, rtl, 11);
+        textBox(slide, x + 0.56, y, colw - 0.56, rowh,
+          [{ runs: [{ text: item, size: 15, color: c.text }], line: 1.16 }], { rtl, middle: true });
+        if (row < per - 1) rect(slide, x + 0.56, y + rowh - 0.006, colw - 0.56, 0.005, hex(c.hairline), { rtl });
       });
       footer(slide, d.page, c, rtl);
     },
 
     closing(slide, d, c, rtl) {
-      spine(slide, c, rtl);
-      rect(slide, M, 1.78, 1.4, 0.05, hex(c.accent), { rtl });
-      textBox(slide, M, 2.02, CW, 1.7,
-        [{ runs: [{ text: d.title, size: 56, serif: true, bold: true, color: c.text }], line: 1.0 }], { rtl });
-      textBox(slide, M, 3.72, CW, 0.7,
-        [{ runs: [{ text: d.subtitle, size: 18, color: c.muted }], line: 1.2 }], { rtl });
-
-      const bandY = H - 1.2;
-      rect(slide, 0, bandY, W, 1.2, hex(c.accent), { rtl });
-      const bandText = hex(pal(state.deck && state.deck.theme, false).bg);
-      const bandAlign = rtl ? 'right' : 'left';
-      textBox(slide, M, bandY + 0.26, CW * 0.6, 0.35,
-        [{ runs: [{ text: state.brand.owner, size: 18, serif: true, bold: true, color: bandText, ltr: true }],
-           align: bandAlign }], { rtl });
-      textBox(slide, M, bandY + 0.66, CW * 0.6, 0.3,
-        [{ runs: [{ text: state.brand.copyright, size: 9.5, color: bandText, alpha: 82, ltr: true }],
-           align: bandAlign }], { rtl });
+      panel(slide, d, c, rtl, { artTop: 1.7, artH: 3.4 });
       const dl = (state.deck && state.deck.lang) || 'en';
       const tagline = (state.brand.tagline && state.brand.tagline[dl]) || '';
-      textBox(slide, W - M - 4.2, bandY + 0.46, 4.2, 0.3,
-        [{ runs: [{ text: tagline, size: 11, color: bandText, alpha: 82 }], align: rtl ? 'left' : 'right' }], { rtl });
+      pill(slide, M, 1.3, d.kicker || tagline, c, rtl,
+        { icon: 'sparkles', fill: c.accent, fg: c.onPanel });
+      textBox(slide, M, 1.98, CW, 2.2,
+        [{ runs: [{ text: d.title, size: 48, serif: true, bold: true, color: c.text }], line: 1.02 }], { rtl });
+      textBox(slide, M, 4.14, CW * 0.94, 0.8,
+        [{ runs: [{ text: d.subtitle, size: 16, color: c.muted }], line: 1.2 }], { rtl });
+
+      const bandY = H - 1.16;
+      rect(slide, 0, bandY, W, 1.16, hex(c.accent), { rtl });
+      const bandText = hex(pal(state.deck && state.deck.theme, false).bg);
+      const bandAlign = rtl ? 'right' : 'left';
+      textBox(slide, M, bandY + 0.24, CW * 0.6, 0.34,
+        [{ runs: [{ text: state.brand.owner, size: 17, serif: true, bold: true, color: bandText, ltr: true }],
+           align: bandAlign }], { rtl });
+      textBox(slide, M, bandY + 0.62, CW * 0.6, 0.26,
+        [{ runs: [{ text: state.brand.copyright, size: 9, color: bandText, alpha: 84, ltr: true }],
+           align: bandAlign }], { rtl });
+      textBox(slide, W - M - 4.2, bandY + 0.44, 4.2, 0.3,
+        [{ runs: [{ text: tagline, size: 11, color: bandText, alpha: 84 }], align: rtl ? 'left' : 'right' }], { rtl });
     },
   };
 
@@ -414,7 +444,7 @@
     const slide = el('div', 'slide');
     slide.dir = rtl ? 'rtl' : 'ltr';
     slide.lang = deck.lang || 'en';
-    slide.style.background = hex(data.type === 'quote' ? c.surface : c.bg);
+    slide.style.background = hex(c.bg);
     const fn = LAYOUTS[data.type] || LAYOUTS.bullets;
     fn(slide, data, c, rtl);
     return slide;

@@ -226,6 +226,7 @@ html[dir="rtl"] .card-bar .type{letter-spacing:0}
 .slide[dir="rtl"] .serif{font-family:'Noto Naskh Arabic',Georgia,serif}
 .slide .caps{text-transform:uppercase}
 .slide .rule{position:absolute}
+.slide .art{position:absolute;display:block;pointer-events:none}
 
 /* ── app footer ────────────────────────────────────────── */
 .appfoot{
