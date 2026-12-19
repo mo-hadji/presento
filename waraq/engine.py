@@ -31,6 +31,7 @@ import re
 import unicodedata
 
 from . import ai
+from . import art
 from . import content as C
 from . import themes as T
 
@@ -252,6 +253,7 @@ def validate_deck(deck: dict) -> dict:
     deck.setdefault("title", clean[0]["title"])
     for i, s in enumerate(clean, start=1):
         s["page"] = "%d / %d" % (i, len(clean))
+    art.assign(deck)
     return deck
 
 
