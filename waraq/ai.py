@@ -45,14 +45,40 @@ def _base() -> str:
     return (os.environ.get("WARAQ_GEMINI_BASE") or DEFAULT_BASE).rstrip("/")
 
 
-def build_prompt(topic: str, lang: str, length: str, n_slides: int) -> str:
+BRIEF_LIMIT = 4000
+
+
+def clean_brief(brief: str | None) -> str:
+    """The user's own instructions, whitespace collapsed and length capped."""
+    text = re.sub(r"[ \t]+", " ", (brief or "").replace("\r", "")).strip()
+    text = re.sub(r"\n{3,}", "\n\n", text)
+    return text[:BRIEF_LIMIT]
+
+
+def build_prompt(topic: str, lang: str, length: str, n_slides: int,
+                 brief: str = "") -> str:
     language = LANG_NAME.get(lang, "English")
+    brief = clean_brief(brief)
+    governing = ""
+    if brief:
+        governing = f"""
+BRIEF - the user's own instructions for this deck. They outrank your defaults:
+{brief}
+
+How to follow the brief:
+* If it names sections or parts, use exactly those, in that order, as the slide headings and agenda items. Do not add sections it does not ask for and do not drop one it names.
+* If it names an audience, a purpose or a tone, write every string for that audience in that tone.
+* If it sets a number of slides, respect it (the deck must still open with one title slide and end with one closing slide).
+* If it gives facts, figures, names or wording to include, use them as given and do not contradict them.
+* If it says what to leave out, leave it out.
+* Where the brief is silent, your defaults below still apply.
+"""
     return f"""You are a presentation writer. Build a slide deck for the topic below.
 
 TOPIC: {topic}
 LANGUAGE: {language}. Every single string you return must be written in {language}. Do not mix languages, do not add English glosses.
 SLIDES: {n_slides} including the title and the closing slide.
-
+{governing}
 Return ONLY a JSON object, no markdown, no commentary, in exactly this shape:
 
 {{
@@ -155,7 +181,8 @@ def call_model(prompt: str, key: str) -> dict:
     raise AIError(f"no usable model ({last})")
 
 
-def generate_deck(topic: str, lang: str, length: str, n_slides: int) -> dict | None:
+def generate_deck(topic: str, lang: str, length: str, n_slides: int,
+                  brief: str = "") -> dict | None:
     """Return a validated deck dict, or None to use the templates."""
     global LAST_ERROR
     key = api_key()
@@ -163,7 +190,7 @@ def generate_deck(topic: str, lang: str, length: str, n_slides: int) -> dict | N
         LAST_ERROR = "no GEMINI_API_KEY set"
         return None
 
-    prompt = build_prompt(topic, lang, length, n_slides)
+    prompt = build_prompt(topic, lang, length, n_slides, brief)
     try:
         response = call_model(prompt, key)
         raw = _parse_json(_extract_text(response))

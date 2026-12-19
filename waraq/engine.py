@@ -342,8 +342,28 @@ def template_deck(topic, lang, theme, length):
             "engine": "template", "slides": slides}
 
 
+_SLIDE_WORD = r"(?:slides?|diapos?(?:itives?)?|شرائح|شريحة)"
+_MIN_SLIDES, _MAX_SLIDES = 7, 12
+
+
+def brief_slides(brief: str) -> int | None:
+    """A slide count stated in the brief, clamped to what the app can build."""
+    if not brief:
+        return None
+    m = (re.search(r"(\d{1,2})\s*" + _SLIDE_WORD, brief, re.I)
+         or re.search(_SLIDE_WORD + r"\s*[:\-]?\s*(\d{1,2})", brief, re.I))
+    if not m:
+        return None
+    try:
+        n = int(m.group(1))
+    except (TypeError, ValueError):
+        return None
+    return max(_MIN_SLIDES, min(_MAX_SLIDES, n)) if 5 <= n <= 20 else None
+
+
 def build_deck(topic_raw: str, lang: str = "auto", theme: str = T.DEFAULT_THEME,
-               length: str = "standard", use_model: bool = True) -> dict:
+               length: str = "standard", use_model: bool = True,
+               brief: str = "") -> dict:
     raw = _norm(topic_raw)
     if not raw:
         raise ValueError("empty topic")
@@ -359,8 +379,10 @@ def build_deck(topic_raw: str, lang: str = "auto", theme: str = T.DEFAULT_THEME,
 
     topic = clean_topic(raw)
 
+    brief = ai.clean_brief(brief)
     if use_model:
-        deck = ai.generate_deck(topic, lang, length, LENGTHS[length])
+        deck = ai.generate_deck(topic, lang, length,
+                                brief_slides(brief) or LENGTHS[length], brief)
         if deck:
             deck["topic"] = topic
             deck["lang"] = lang
