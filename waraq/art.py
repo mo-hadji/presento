@@ -183,9 +183,14 @@ def icon_path(name: str) -> str:
 
 
 def svg_name(slug: str) -> str:
-    """The static file the browser preview loads for a slide."""
+    """The built drawing a slide uses, or the neutral fallback.
+
+    The check is against the PNGs the app actually serves: the SVG sources are
+    the build input and are not needed at runtime, so a repo that ships only
+    the built art still gets its per-slide pictures.
+    """
     if not re.match(r"^[a-z0-9-]+$", slug or ""):
         slug = FALLBACK
-    if not os.path.exists(os.path.join(ASSET_DIR, "illustrations", slug + ".svg")):
+    if not os.path.exists(os.path.join(PNG_DIR, slug + ".png")):
         slug = FALLBACK
     return slug
