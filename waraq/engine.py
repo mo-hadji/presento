@@ -148,11 +148,13 @@ def requested_length(topic: str) -> str | None:
 # ─────────────────────────────────────────────────────────────────────────────
 # Validation - the contract the model output has to meet
 # ─────────────────────────────────────────────────────────────────────────────
-def _clean_str(value, limit=220) -> str:
+def _clean_str(value, limit=220, allow_empty=False) -> str:
     if not isinstance(value, str):
         raise ValueError("expected text, got %r" % (type(value).__name__,))
     text = _norm(value)
     if not text:
+        if allow_empty:
+            return ""
         raise ValueError("empty text")
     return text[:limit]
 
@@ -200,10 +202,10 @@ def validate_deck(deck: dict) -> dict:
             clean.append({"type": "section",
                           "number": number,
                           "title": _clean_str(raw.get("title"), 80),
-                          "subtitle": _clean_str(raw.get("subtitle") or "", 160)})
+                          "subtitle": _clean_str(raw.get("subtitle") or "", 160, allow_empty=True)})
         elif kind == "bullets":
             clean.append({"type": "bullets",
-                          "kicker": _clean_str(raw.get("kicker") or "", 40),
+                          "kicker": _clean_str(raw.get("kicker") or "", 40, allow_empty=True),
                           "title": _clean_str(raw.get("title"), 110),
                           "bullets": _clean_list(raw.get("bullets"), limit=5),
                           "numbered": bool(raw.get("numbered"))})
@@ -212,7 +214,7 @@ def validate_deck(deck: dict) -> dict:
             if not isinstance(cols, list) or len(cols) != 2:
                 raise ValueError("two-column needs exactly two columns")
             clean.append({"type": "two-column",
-                          "kicker": _clean_str(raw.get("kicker") or "", 40),
+                          "kicker": _clean_str(raw.get("kicker") or "", 40, allow_empty=True),
                           "title": _clean_str(raw.get("title"), 110),
                           "columns": [{"header": _clean_str(c.get("header"), 60),
                                        "bullets": _clean_list(c.get("bullets"), limit=4, item_limit=120)}
@@ -225,7 +227,7 @@ def validate_deck(deck: dict) -> dict:
             clean.append({"type": "stat",
                           "value": _clean_str(raw.get("value"), 12),
                           "label": _clean_str(raw.get("label"), 90),
-                          "note": _clean_str(raw.get("note") or "", 140)})
+                          "note": _clean_str(raw.get("note") or "", 140, allow_empty=True)})
         elif kind == "closing":
             clean.append({"type": "closing",
                           "title": _clean_str(raw.get("title") or C.LABELS[lang]["thanks"], 60),
@@ -361,6 +363,7 @@ def build_deck(topic_raw: str, lang: str = "auto", theme: str = T.DEFAULT_THEME,
         deck = ai.generate_deck(topic, lang, length, LENGTHS[length])
         if deck:
             deck["topic"] = topic
+            deck["lang"] = lang
             deck["theme"] = theme
             deck["engine"] = "ai"
             return validate_deck(deck)
