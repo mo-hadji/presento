@@ -487,13 +487,17 @@
     box.appendChild(head);
   }
 
-  async function generate(topic) {
+  async function generate(topic, brief) {
     if (state.busy) return;
     state.busy = true;
     $('#send').disabled = true;
 
     const lang = state.deckLang === 'auto' ? state.shell : state.deckLang;
-    addMessage('user', botText(escapeHtml(topic)));
+    const details = (brief || '').trim();
+    const bubble = botText(escapeHtml(topic) + (details
+      ? '<div class="meta">' + t('brief.withDetails') + '</div>' : ''));
+    if (details) bubble.title = details;
+    addMessage('user', bubble);
 
     const status = addMessage('bot', botText('<span class="spinner"></span>' + t('status.building')));
 
@@ -506,6 +510,7 @@
           lang: lang,
           theme: state.theme,
           length: state.length,
+          brief: details,
           ai: state.ai,
         }),
       });
@@ -633,6 +638,7 @@
     $('#length').addEventListener('change', (e) => { state.length = e.target.value; });
 
     const topic = $('#topic');
+    const brief = $('#brief');
     const autoGrow = () => {
       topic.style.height = 'auto';
       topic.style.height = Math.min(topic.scrollHeight, 120) + 'px';
@@ -649,9 +655,11 @@
       e.preventDefault();
       const value = topic.value.trim();
       if (!value || state.busy) return;
+      const details = brief.value.trim();
       topic.value = '';
+      brief.value = '';
       autoGrow();
-      generate(value);
+      generate(value, details);
     });
   }
 
