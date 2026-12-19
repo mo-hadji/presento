@@ -1,11 +1,10 @@
-/* Interface strings for the app shell. One table per language; the deck text
-   is generated separately by the Python engine.
-   Keys are stable; {placeholders} are filled by t(). */
+/* Interface strings. One table per language; the deck text is written by the
+   generator (templates or Gemini) and is separate from these. */
 
 const I18N = {
   en: {
     dir: 'ltr',
-    'app.tagline': 'Type a topic, get a full deck',
+    'app.tagline': 'From idea to deck',
     'shell.label': 'Interface language',
     'decklang.label': 'Deck language',
     'theme.label': 'Theme',
@@ -18,7 +17,7 @@ const I18N = {
     'topic.placeholder': 'e.g. Renewable energy in Morocco',
     'generate': 'Generate',
     'empty.heading': 'What is the presentation about?',
-    'empty.body': 'One topic is enough. Presento builds the title, agenda, content slides and closing, then hands you a file.',
+    'empty.body': 'One topic is enough. Waraq writes the outline, designs the slides and hands you the file.',
     'stage.preview': 'Preview',
     'stage.none': 'Nothing generated yet',
     'stage.empty': 'Your slides appear here, one card per slide.',
@@ -26,6 +25,8 @@ const I18N = {
     'dir.rtl': 'right-to-left',
     'dir.ltr': 'left-to-right',
     'card.slides': '{n} slides',
+    'card.engine.ai': 'written by Gemini',
+    'card.engine.template': 'from templates',
     'btn.pptx': 'Download PPTX',
     'btn.pdf': 'Download PDF',
     'status.building': 'Building…',
@@ -34,11 +35,13 @@ const I18N = {
     'status.saved': 'Saved {name} ({kb} KB)',
     'status.failed': 'Failed: {msg}',
     'error.generate': 'Could not build that deck: {msg}',
+    'ai.on': 'Gemini is on',
+    'ai.off': 'Templates',
   },
 
   fr: {
     dir: 'ltr',
-    'app.tagline': 'Un sujet, une présentation complète',
+    'app.tagline': "De l'idée à la présentation",
     'shell.label': "Langue de l'interface",
     'decklang.label': 'Langue de la présentation',
     'theme.label': 'Thème',
@@ -51,7 +54,7 @@ const I18N = {
     'topic.placeholder': 'ex. La transformation numérique des PME',
     'generate': 'Générer',
     'empty.heading': 'De quoi parle la présentation ?',
-    'empty.body': "Un sujet suffit. Presento construit le titre, l'ordre du jour, les diapositives et la conclusion, puis vous remet le fichier.",
+    'empty.body': "Un sujet suffit. Waraq écrit le plan, dessine les diapositives et vous remet le fichier.",
     'stage.preview': 'Aperçu',
     'stage.none': "Rien de généré pour l'instant",
     'stage.empty': 'Vos diapositives apparaissent ici, une carte par diapositive.',
@@ -59,6 +62,8 @@ const I18N = {
     'dir.rtl': 'droite à gauche',
     'dir.ltr': 'gauche à droite',
     'card.slides': '{n} diapositives',
+    'card.engine.ai': 'écrit par Gemini',
+    'card.engine.template': 'à partir des modèles',
     'btn.pptx': 'Télécharger PPTX',
     'btn.pdf': 'Télécharger PDF',
     'status.building': 'Création…',
@@ -67,11 +72,13 @@ const I18N = {
     'status.saved': 'Enregistré : {name} ({kb} Ko)',
     'status.failed': 'Échec : {msg}',
     'error.generate': 'Impossible de créer cette présentation : {msg}',
+    'ai.on': 'Gemini activé',
+    'ai.off': 'Modèles',
   },
 
   ar: {
     dir: 'rtl',
-    'app.tagline': 'اكتب موضوعاً واحصل على عرض كامل',
+    'app.tagline': 'من الفكرة للعرض',
     'shell.label': 'لغة الواجهة',
     'decklang.label': 'لغة العرض',
     'theme.label': 'المظهر',
@@ -84,7 +91,7 @@ const I18N = {
     'topic.placeholder': 'مثال: الطاقة المتجددة في المغرب',
     'generate': 'أنشئ العرض',
     'empty.heading': 'عن ماذا سيكون العرض؟',
-    'empty.body': 'موضوع واحد يكفي. يُنشئ Presento العنوان وجدول الأعمال وشرائح المحتوى والخاتمة، ثم يسلّمك الملف.',
+    'empty.body': 'موضوع واحد يكفي. يكتب ورق المخطط، ويصمّم الشرائح، ويسلّمك الملف.',
     'stage.preview': 'معاينة',
     'stage.none': 'لم يُنشأ أي عرض بعد',
     'stage.empty': 'تظهر شرائحك هنا، بطاقة لكل شريحة.',
@@ -92,6 +99,8 @@ const I18N = {
     'dir.rtl': 'من اليمين إلى اليسار',
     'dir.ltr': 'من اليسار إلى اليمين',
     'card.slides': '{n} شرائح',
+    'card.engine.ai': 'بقلم Gemini',
+    'card.engine.template': 'من القوالب',
     'btn.pptx': 'تحميل PPTX',
     'btn.pdf': 'تحميل PDF',
     'status.building': 'جارٍ الإنشاء…',
@@ -100,10 +109,10 @@ const I18N = {
     'status.saved': 'تم الحفظ: {name} ({kb} كيلوبايت)',
     'status.failed': 'فشل: {msg}',
     'error.generate': 'تعذّر إنشاء هذا العرض: {msg}',
+    'ai.on': 'Gemini مفعّل',
+    'ai.off': 'قوالب',
   },
 };
-
-const SHELL_LANGS = ['en', 'fr', 'ar'];
 
 function translate(lang, key, vars) {
   const table = I18N[lang] || I18N.en;

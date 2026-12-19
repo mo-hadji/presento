@@ -1,4 +1,4 @@
-"""Presento — a small local web app: topic in, presentation out.
+"""Waraq — a small local web app: topic in, presentation out.
 
 Run it with:   python3 app.py            (then open http://127.0.0.1:8777)
 Stdlib only on purpose: no framework to install before the first demo.
@@ -17,9 +17,9 @@ import traceback
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import quote, unquote, urlparse
 
-from presento import engine, themes
-from presento.export_pdf import build_pdf_from_deck
-from presento.export_pptx import build_pptx
+from waraq import ai, engine, themes
+from waraq.export_pdf import build_pdf_from_deck
+from waraq.export_pptx import build_pptx
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 STATIC = os.path.join(ROOT, "static")
@@ -35,13 +35,14 @@ MIME = {
     ".js": "application/javascript; charset=utf-8",
     ".svg": "image/svg+xml",
     ".png": "image/png",
+    ".woff2": "font/woff2",
     ".ico": "image/x-icon",
     ".json": "application/json; charset=utf-8",
 }
 
 
 class Handler(BaseHTTPRequestHandler):
-    server_version = "Presento/0.1"
+    server_version = "Waraq/0.2"
 
     # -- helpers ------------------------------------------------------------
     def _json(self, payload, status=200):
@@ -82,7 +83,7 @@ class Handler(BaseHTTPRequestHandler):
             raise ValueError("request body too large")
         return json.loads(self.rfile.read(length).decode("utf-8"))
 
-    def log_message(self, fmt, *args):  # quieter console
+    def log_message(self, fmt, *args):
         print("  %s - %s" % (self.address_string(), fmt % args))
 
     # -- routes -------------------------------------------------------------
@@ -91,7 +92,23 @@ class Handler(BaseHTTPRequestHandler):
         if path in ("/", "/index.html"):
             return self._file(os.path.join(STATIC, "index.html"))
         if path == "/api/health":
-            return self._json({"ok": True, "themes": list(themes.THEMES)})
+            return self._json({
+                "ok": True,
+                "themes": list(themes.THEMES),
+                "ai": ai.available(),
+                "ai_error": None if ai.available() else ai.LAST_ERROR,
+            })
+        if path == "/api/themes":
+            # the browser draws the preview from the same palette the exporter
+            # uses, so the two can never drift apart
+            return self._json({
+                "ok": True,
+                "themes": themes.THEMES,
+                "default": themes.DEFAULT_THEME,
+                "brand": {"name": themes.BRAND, "ar": themes.BRAND_AR,
+                          "owner": themes.OWNER, "copyright": themes.COPYRIGHT,
+                          "tagline": themes.TAGLINE},
+            })
         if path.startswith("/static/"):
             rel = posixpath.normpath(path[len("/static/"):]).lstrip("/")
             target = os.path.join(STATIC, rel)
@@ -114,6 +131,7 @@ class Handler(BaseHTTPRequestHandler):
                     lang=payload.get("lang", "auto"),
                     theme=payload.get("theme", themes.DEFAULT_THEME),
                     length=payload.get("length", "standard"),
+                    use_model=bool(payload.get("ai", True)),
                 )
             except ValueError as exc:
                 return self._error(str(exc), 422)
@@ -125,8 +143,8 @@ class Handler(BaseHTTPRequestHandler):
             if fmt not in {"pptx", "pdf"}:
                 return self._error("format must be pptx or pdf", 422)
             try:
-                name = engine.slug(deck.get("title", "presentation")) + "." + fmt
-                work = tempfile.mkdtemp(prefix="presento-out-")
+                name = "waraq-" + engine.slug(deck.get("title", "presentation")) + "." + fmt
+                work = tempfile.mkdtemp(prefix="waraq-out-")
                 out = os.path.join(work, name)
                 if fmt == "pptx":
                     build_pptx(deck, out)
@@ -142,12 +160,13 @@ class Handler(BaseHTTPRequestHandler):
 
 
 def main():
-    ap = argparse.ArgumentParser(description="Presento local server")
+    ap = argparse.ArgumentParser(description="Waraq local server")
     ap.add_argument("--port", type=int, default=int(os.environ.get("PORT", 8777)))
     ap.add_argument("--host", default="127.0.0.1")
     args = ap.parse_args()
     srv = ThreadingHTTPServer((args.host, args.port), Handler)
-    print("Presento running at http://%s:%d" % (args.host, args.port))
+    print("Waraq running at http://%s:%d" % (args.host, args.port))
+    print("Gemini: %s" % ("on (%s)" % ai.PRIMARY_MODEL if ai.available() else "off - using templates"))
     print("Ctrl+C to stop.")
     try:
         srv.serve_forever()

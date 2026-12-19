@@ -39,8 +39,8 @@ def build_pdf(pptx_path: str, out_pdf: str, timeout: int = 240) -> str:
             "LibreOffice not found. Install it (soffice on PATH) to export PDF, "
             "or download the PPTX instead."
         )
-    work = tempfile.mkdtemp(prefix="presento-pdf-")
-    profile = tempfile.mkdtemp(prefix="presento-lo-profile-")
+    work = tempfile.mkdtemp(prefix="waraq-pdf-")
+    profile = tempfile.mkdtemp(prefix="waraq-lo-profile-")
     try:
         cmd = [
             soffice,
@@ -75,7 +75,7 @@ def build_pdf(pptx_path: str, out_pdf: str, timeout: int = 240) -> str:
 def build_pdf_from_deck(deck: dict, out_pdf: str) -> str:
     from .export_pptx import build_pptx
 
-    work = tempfile.mkdtemp(prefix="presento-src-")
+    work = tempfile.mkdtemp(prefix="waraq-src-")
     try:
         pptx_path = os.path.join(work, "deck.pptx")
         build_pptx(deck, pptx_path)

@@ -21,7 +21,8 @@ LABELS = {
         "thanks_sub": "Questions and discussion are welcome",
         "subtitle": "A practical overview",
         "page": "Slide",
-        "closing_note": "Prepared with Presento",
+        "key_idea": "Key idea",
+        "two_sides": "What gets in the way, and what works",
     },
     "fr": {
         "kicker": "PRÉSENTATION",
@@ -30,7 +31,8 @@ LABELS = {
         "thanks_sub": "Les questions et la discussion sont les bienvenues",
         "subtitle": "Un aperçu pratique",
         "page": "Diapositive",
-        "closing_note": "Préparé avec Presento",
+        "key_idea": "Idée clé",
+        "two_sides": "Ce qui bloque, et ce qui marche",
     },
     "ar": {
         "kicker": "عرض تقديمي",
@@ -39,7 +41,8 @@ LABELS = {
         "thanks_sub": "نرحّب بأسئلتكم ونقاشكم",
         "subtitle": "نظرة عامة عملية",
         "page": "شريحة",
-        "closing_note": "أُعدّ بواسطة Presento",
+        "key_idea": "فكرة أساسية",
+        "two_sides": "ما يعيق، وما ينجح",
     },
 }
 
@@ -793,4 +796,29 @@ CATEGORIES = {
             ]},
         ],
     },
+}
+
+
+# --------------------------------------------------------------------------
+# Deck rhythm: part names for section-break slides, and pull-quote lines
+# --------------------------------------------------------------------------
+PARTS = {
+    "en": ["Context", "In practice"],
+    "fr": ["Contexte", "En pratique"],
+    "ar": ["السياق", "في التطبيق"],
+}
+
+QUOTES = {
+    "en": [
+        "The best deck does not say everything. It makes one thing impossible to forget.",
+        "{topic} rewards the people who keep it simple.",
+    ],
+    "fr": [
+        "Une bonne présentation ne dit pas tout. Elle rend une idée impossible à oublier.",
+        "{topic} récompense ceux qui savent rester simples.",
+    ],
+    "ar": [
+        "العرض الجيد لا يقول كل شيء، بل يجعل فكرة واحدة لا تُنسى.",
+        "{topic} يكافئ من يحافظ على البساطة.",
+    ],
 }
