@@ -23,11 +23,13 @@ def main():
     ap.add_argument("--out", default=None, help="output path without extension")
     ap.add_argument("--pdf", action="store_true", help="also write a PDF")
     ap.add_argument("--no-ai", action="store_true", help="skip Gemini, use the templates")
+    ap.add_argument("--brief", default="", help="what the deck must contain: sections, audience, tone, count")
     ap.add_argument("--json", action="store_true", help="print the deck model")
     args = ap.parse_args()
 
     deck = engine.build_deck(args.topic, lang=args.lang, theme=args.theme,
-                             length=args.length, use_model=not args.no_ai)
+                             length=args.length, use_model=not args.no_ai,
+                             brief=args.brief)
     out = args.out or os.path.join("samples", "waraq-" + engine.slug(deck["title"]))
     os.makedirs(os.path.dirname(os.path.abspath(out)) or ".", exist_ok=True)
 

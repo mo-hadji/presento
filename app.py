@@ -132,6 +132,7 @@ class Handler(BaseHTTPRequestHandler):
                     theme=payload.get("theme", themes.DEFAULT_THEME),
                     length=payload.get("length", "standard"),
                     use_model=bool(payload.get("ai", True)),
+                    brief=payload.get("brief") or "",
                 )
             except ValueError as exc:
                 return self._error(str(exc), 422)
