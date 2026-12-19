@@ -23,6 +23,7 @@ from waraq.export_pptx import build_pptx
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 STATIC = os.path.join(ROOT, "static")
+ART = os.path.join(ROOT, "waraq", "assets", "png")
 MAX_BODY = 4 * 1024 * 1024
 
 # LibreOffice peaks around 220 MB per conversion; on a 512 MB host two at once
@@ -109,6 +110,14 @@ class Handler(BaseHTTPRequestHandler):
                           "owner": themes.OWNER, "copyright": themes.COPYRIGHT,
                           "tagline": themes.TAGLINE},
             })
+        if path.startswith("/art/"):
+            # deck art: one PNG per illustration and icon, served straight out
+            # of the package so the preview and the exporter share a file
+            name = posixpath.basename(path[len("/art/"):])
+            target = os.path.join(ART, name)
+            if os.path.isfile(target) and name.endswith(".png"):
+                return self._file(target)
+            return self._error("not found", 404)
         if path.startswith("/static/"):
             rel = posixpath.normpath(path[len("/static/"):]).lstrip("/")
             target = os.path.join(STATIC, rel)
