@@ -75,23 +75,28 @@ as the single accent. Four themes are variations inside that palette: `paper`
 
 **Type** — two roles per deck. A serif for display (Georgia for Latin, Noto
 Naskh Arabic for Arabic) and a sans for body (Calibri / Noto Sans Arabic), on
-one scale: 58 / 50 / 42 / 34 / 32 / 24 / 20 / 18 / 15.5 / 11 / 10.5 / 8.5 pt.
+one scale: 50 / 42 / 36 / 33 / 22 / 19 / 16.5 / 15.5 / 14.5 / 12 / 9.5 / 8.5 pt.
 
-**Grid** — 13.333 × 7.5 in, a 1 inch margin, a hairline rule under every
-heading, a hairline and a page number above the footer line. Right-to-left
-decks mirror the geometry exactly rather than nudging it.
+**Frame** — every slide wears the same frame: a colour spine down the reading
+edge, a numbered kicker and a page counter above a hairline, the footer hairline
+below with the owner and the copyright. That frame is what makes a deck look
+like one deck instead of ten unrelated pages.
+
+**Grid** — 13.333 × 7.5 in, 0.9 in margins, so the content column is 11.53 in
+wide. Content fills the column between 2.24 and 6.34 in instead of floating in
+it. Right-to-left decks mirror the geometry exactly rather than nudging it.
 
 **Layouts** — eight, each with its own composition:
 
 | type | what it looks like |
 | --- | --- |
-| `title` | accent edge bar, wordmark, kicker, large serif title, accent rule, subtitle |
-| `agenda` | numbered rows separated by hairlines, two columns past five items |
-| `section` | inverted page, huge pale numeral, accent rule, serif title |
-| `bullets` | content-hugging card, accent bullet markers, optional large pale part numeral |
-| `two-column` | two cards with caps headers, height follows the longer column |
-| `quote` | surface page, accent vertical rule, serif quote, small caps label |
-| `stat` | one big accent numeral, hairline, label, note |
+| `title` | full-height colour panel on the trailing edge with wordmark and owner, kicker, large serif title, subtitle, brand line and deck language at the foot |
+| `agenda` | numbered rows ruled across the column, a gutter hairline and two columns past five items |
+| `section` | inverted page, huge pale numeral, accent rule, serif title, a progress rule showing where the part sits in the deck |
+| `bullets` | a card grid: two columns past three items, each card with an accent top bar, a numeral rail and its words set against it, the odd last card spanning the width |
+| `two-column` | two full-height panels, caps header over a hairline, one ruled row per point |
+| `quote` | surface page, oversized quotation mark, serif quote, accent rule and caps label |
+| `stat` | one big accent numeral over a hairline, accent tick, label and note |
 | `closing` | inverted page, serif sign-off, full-width accent band with name, copyright and tagline |
 
 Everything is drawn with shapes and type: no clip art, no stock photos, no
