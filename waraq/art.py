@@ -97,6 +97,14 @@ ICON_RULES = [
     ("target", ["strategy", "goal", "target", "plan", "استراتيجية", "هدف", "خطة", "stratégie"]),
 ]
 
+# the order section pages take pictures in when their own words do not settle
+# it: a section is a full-bleed page, so it needs a drawing of its own and no
+# two sections in a row may repeat one
+SECTION_POOL = ["target", "growth-analytics", "business-analytics", "team-collaboration",
+                "launching", "charts", "meeting", "presentation", "city-life", "invest",
+                "environment", "education", "marketing", "mobile-app", "security",
+                "finance", "goal", "ideas"]
+
 FALLBACK = "ideas"
 FALLBACK_ICON = "lightbulb"
 
@@ -155,10 +163,31 @@ def pick_icon(slide: dict) -> str:
 
 
 def assign(deck: dict) -> dict:
-    """Give every slide its picture and its icon, in place."""
+    """Give every slide its picture and its icon, in place.
+
+    Section pages are full-bleed, so a repeated drawing there is the thing that
+    makes a deck look templated. Each one takes the picture its own words point
+    at; when that picture is already on the previous section, it walks the pool
+    until it finds one that is neither the last section's nor already used.
+    """
     taken = set()
+    prev_section = None
+    pool_i = 0
     for slide in deck.get("slides") or []:
-        if slide.get("type") in ("section",):
+        if slide.get("type") == "section":
+            slug = slide.get("art")
+            if not slug:
+                slug = pick_illustration(slide, taken)
+            if slug == prev_section or slug in taken:
+                while pool_i < len(SECTION_POOL) and (
+                        SECTION_POOL[pool_i] in taken or SECTION_POOL[pool_i] == prev_section):
+                    pool_i += 1
+                slug = SECTION_POOL[pool_i % len(SECTION_POOL)]
+                pool_i += 1
+            slide["art"] = slug
+            taken.add(slug)
+            prev_section = slug
+            slide["icon"] = slide.get("icon") or pick_icon(slide)
             continue
         slug = slide.get("art") or pick_illustration(slide, taken)
         slide["art"] = slug
