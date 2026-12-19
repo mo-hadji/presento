@@ -26,12 +26,10 @@ ILLUSTRATIONS = {
     "ideas": ["idea", "ideas", "concept", "brainstorm", "innovation", "ideation",
               "idée", "idees", "innovation", "créativ",
               "فكرة", "أفكار", "ابتكار", "إبداع"],
-    "goal": ["goal", "goals", "objective", "aim", "vision", "mission", "priorit",
-             "objectif", "but", "vision", "priorit",
-             "هدف", "أهداف", "غاية", "رؤية", "أولوية"],
-    "target": ["target", "strategy", "strategic", "plan", "roadmap", "approach",
-               "stratégie", "plan", "feuille de route",
-               "استراتيجية", "خطة", "مسار", "توجه"],
+    "target": ["target", "goal", "goals", "objective", "aim", "vision", "mission",
+               "strategy", "strategic", "plan", "roadmap", "approach", "priorit",
+               "objectif", "stratégie", "but", "feuille de route",
+               "هدف", "أهداف", "غاية", "رؤية", "أولوية", "استراتيجية", "خطة", "مسار", "توجه"],
     "growth-analytics": ["growth", "grow", "increase", "performance", "kpi", "progress",
                          "croissance", "progrès", "performance",
                          "نمو", "تطور", "أداء", "مؤشر"],
@@ -103,7 +101,7 @@ ICON_RULES = [
 SECTION_POOL = ["target", "growth-analytics", "business-analytics", "team-collaboration",
                 "launching", "charts", "meeting", "presentation", "city-life", "invest",
                 "environment", "education", "marketing", "mobile-app", "security",
-                "finance", "goal", "ideas"]
+                "finance", "ideas"]
 
 FALLBACK = "ideas"
 FALLBACK_ICON = "lightbulb"
@@ -148,7 +146,7 @@ def pick_illustration(slide: dict, taken=None) -> str:
     # nothing matched: rotate through the neutral set so a deck is not
     # eighteen copies of the same picture
     neutral = ["ideas", "target", "growth-analytics", "team-collaboration",
-               "presentation", "charts", "goal", "marketing"]
+               "presentation", "charts", "target", "marketing"]
     fresh = [s for s in neutral if s not in taken] or neutral
     seed = hashlib.sha256(text.encode("utf-8")).digest()[0]
     return fresh[seed % len(fresh)]
