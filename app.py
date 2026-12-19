@@ -1,0 +1,161 @@
+"""Presento — a small local web app: topic in, presentation out.
+
+Run it with:   python3 app.py            (then open http://127.0.0.1:8777)
+Stdlib only on purpose: no framework to install before the first demo.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import mimetypes
+import os
+import posixpath
+import tempfile
+import threading
+import traceback
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import quote, unquote, urlparse
+
+from presento import engine, themes
+from presento.export_pdf import build_pdf_from_deck
+from presento.export_pptx import build_pptx
+
+ROOT = os.path.dirname(os.path.abspath(__file__))
+STATIC = os.path.join(ROOT, "static")
+MAX_BODY = 4 * 1024 * 1024
+
+# LibreOffice peaks around 220 MB per conversion; on a 512 MB host two at once
+# would run out of memory, so PDF exports are serialized.
+PDF_LOCK = threading.Lock()
+
+MIME = {
+    ".html": "text/html; charset=utf-8",
+    ".css": "text/css; charset=utf-8",
+    ".js": "application/javascript; charset=utf-8",
+    ".svg": "image/svg+xml",
+    ".png": "image/png",
+    ".ico": "image/x-icon",
+    ".json": "application/json; charset=utf-8",
+}
+
+
+class Handler(BaseHTTPRequestHandler):
+    server_version = "Presento/0.1"
+
+    # -- helpers ------------------------------------------------------------
+    def _json(self, payload, status=200):
+        body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(body)
+
+    def _error(self, message, status=400):
+        self._json({"ok": False, "error": message}, status)
+
+    def _file(self, path, download_name=None):
+        with open(path, "rb") as fh:
+            body = fh.read()
+        ext = os.path.splitext(path)[1].lower()
+        self.send_response(200)
+        self.send_header("Content-Type", MIME.get(ext, mimetypes.guess_type(path)[0] or "application/octet-stream"))
+        self.send_header("Content-Length", str(len(body)))
+        if download_name:
+            self.send_header(
+                "Content-Disposition",
+                "attachment; filename=\"%s\"; filename*=UTF-8''%s"
+                % (download_name.encode("ascii", "ignore").decode() or "deck", quote(download_name)),
+            )
+        else:
+            self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(body)
+
+    def _read_json(self):
+        length = int(self.headers.get("Content-Length") or 0)
+        if length <= 0:
+            raise ValueError("empty request body")
+        if length > MAX_BODY:
+            raise ValueError("request body too large")
+        return json.loads(self.rfile.read(length).decode("utf-8"))
+
+    def log_message(self, fmt, *args):  # quieter console
+        print("  %s - %s" % (self.address_string(), fmt % args))
+
+    # -- routes -------------------------------------------------------------
+    def do_GET(self):
+        path = unquote(urlparse(self.path).path)
+        if path in ("/", "/index.html"):
+            return self._file(os.path.join(STATIC, "index.html"))
+        if path == "/api/health":
+            return self._json({"ok": True, "themes": list(themes.THEMES)})
+        if path.startswith("/static/"):
+            rel = posixpath.normpath(path[len("/static/"):]).lstrip("/")
+            target = os.path.join(STATIC, rel)
+            if os.path.isfile(target) and target.startswith(STATIC):
+                return self._file(target)
+            return self._error("not found", 404)
+        return self._error("not found", 404)
+
+    def do_POST(self):
+        path = urlparse(self.path).path
+        try:
+            payload = self._read_json()
+        except Exception as exc:
+            return self._error("bad request: %s" % exc, 400)
+
+        if path == "/api/generate":
+            try:
+                deck = engine.build_deck(
+                    payload.get("topic", ""),
+                    lang=payload.get("lang", "auto"),
+                    theme=payload.get("theme", themes.DEFAULT_THEME),
+                    length=payload.get("length", "standard"),
+                )
+            except ValueError as exc:
+                return self._error(str(exc), 422)
+            return self._json({"ok": True, "deck": deck})
+
+        if path == "/api/export":
+            deck = payload.get("deck") or {}
+            fmt = (payload.get("format") or "pptx").lower()
+            if fmt not in {"pptx", "pdf"}:
+                return self._error("format must be pptx or pdf", 422)
+            try:
+                name = engine.slug(deck.get("title", "presentation")) + "." + fmt
+                work = tempfile.mkdtemp(prefix="presento-out-")
+                out = os.path.join(work, name)
+                if fmt == "pptx":
+                    build_pptx(deck, out)
+                else:
+                    with PDF_LOCK:
+                        build_pdf_from_deck(deck, out)
+                return self._file(out, download_name=name)
+            except Exception as exc:
+                traceback.print_exc()
+                return self._error("export failed: %s" % exc, 500)
+
+        return self._error("not found", 404)
+
+
+def main():
+    ap = argparse.ArgumentParser(description="Presento local server")
+    ap.add_argument("--port", type=int, default=int(os.environ.get("PORT", 8777)))
+    ap.add_argument("--host", default="127.0.0.1")
+    args = ap.parse_args()
+    srv = ThreadingHTTPServer((args.host, args.port), Handler)
+    print("Presento running at http://%s:%d" % (args.host, args.port))
+    print("Ctrl+C to stop.")
+    try:
+        srv.serve_forever()
+    except KeyboardInterrupt:
+        print("\nstopped")
+    finally:
+        srv.server_close()
+
+
+if __name__ == "__main__":
+    main()

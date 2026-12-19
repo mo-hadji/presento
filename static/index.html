@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Presento — turn a topic into a presentation</title>
+<link rel="stylesheet" href="/static/styles.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2338BDF8'/%3E%3Ctext x='16' y='23' font-family='Arial' font-size='20' font-weight='bold' fill='%230B1220' text-anchor='middle'%3EP%3C/text%3E%3C/svg%3E">
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">
+    <span class="mark">P</span>
+    <div class="brand-text">
+      <h1>Presento</h1>
+      <p data-i18n="app.tagline">Type a topic, get a full deck</p>
+    </div>
+  </div>
+
+  <div class="topbar-right">
+    <div class="seg lang-switch" id="shellLangs" role="group"
+         data-i18n-label="shell.label" aria-label="Interface language">
+      <button type="button" data-shell="en" class="on" lang="en">EN</button>
+      <button type="button" data-shell="fr" lang="fr">FR</button>
+      <button type="button" data-shell="ar" lang="ar">AR</button>
+    </div>
+    <div class="badges">
+      <span class="badge">PPTX</span>
+      <span class="badge">PDF</span>
+      <span class="badge">العربية · Français · English</span>
+    </div>
+  </div>
+</header>
+
+<main class="layout">
+
+  <section class="panel chat-panel">
+    <div class="messages" id="messages"></div>
+
+    <form class="composer" id="composer" autocomplete="off">
+      <label class="sr-only" for="topic" data-i18n="topic.label">Topic</label>
+      <textarea id="topic" rows="1" data-i18n-ph="topic.placeholder"
+                placeholder="e.g. Renewable energy in Morocco"></textarea>
+
+      <div class="controls">
+        <div class="seg" id="langs" role="group"
+             data-i18n-label="decklang.label" aria-label="Deck language">
+          <button type="button" data-lang="auto" class="on" data-i18n="lang.auto">Auto</button>
+          <button type="button" data-lang="ar" lang="ar">AR</button>
+          <button type="button" data-lang="en" lang="en">EN</button>
+          <button type="button" data-lang="fr" lang="fr">FR</button>
+        </div>
+
+        <div class="seg themes" id="themes" role="group"
+             data-i18n-label="theme.label" aria-label="Theme">
+          <button type="button" data-theme="midnight" class="on" title="Midnight"><i style="background:#0B1220"></i><i style="background:#38BDF8"></i></button>
+          <button type="button" data-theme="sand" title="Sand"><i style="background:#FBF7EF"></i><i style="background:#B4562A"></i></button>
+          <button type="button" data-theme="ocean" title="Ocean"><i style="background:#FFFFFF"></i><i style="background:#0E7C86"></i></button>
+          <button type="button" data-theme="graphite" title="Graphite"><i style="background:#17191E"></i><i style="background:#F0B429"></i></button>
+        </div>
+
+        <select id="length" data-i18n-label="length.label" aria-label="Length">
+          <option value="short" data-i18n="length.short">Short · 7 slides</option>
+          <option value="standard" selected data-i18n="length.standard">Standard · 10 slides</option>
+          <option value="long" data-i18n="length.long">Detailed · 12 slides</option>
+        </select>
+
+        <button type="submit" class="send" id="send">
+          <span data-i18n="generate">Generate</span>
+          <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M4 12h13M12 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+      </div>
+    </form>
+  </section>
+
+  <section class="panel stage-panel">
+    <div class="stage-head">
+      <div class="stage-title" id="stageTitle" data-i18n="stage.preview">Preview</div>
+      <div class="stage-meta" id="stageMeta" data-i18n="stage.none">Nothing generated yet</div>
+    </div>
+    <div class="stage" id="stage">
+      <div class="stage-empty">
+        <div class="ghost">
+          <div class="ghost-line w60"></div>
+          <div class="ghost-line w35"></div>
+          <div class="ghost-line w80"></div>
+          <div class="ghost-line w70"></div>
+        </div>
+        <p data-i18n="stage.empty">Your slides appear here, one card per slide.</p>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<script src="/static/i18n.js"></script>
+<script src="/static/app.js"></script>
+</body>
+</html>
